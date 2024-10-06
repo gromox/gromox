@@ -79,7 +79,6 @@ struct message_content;
 using MESSAGE_CONTENT = message_content;
 struct MESSAGE_ENTRYID;
 struct MODIFYRECIPIENT_ROW;
-struct NAMEDPROPERTY_INFO;
 struct OPENRECIPIENT_ROW;
 struct PERMISSION_DATA;
 struct PERSISTDATA;
@@ -174,6 +173,7 @@ struct GX_EXPORT EXT_PULL {
 	pack_result g_flagged_pv(gromox::proptype_t, FLAGGED_PROPVAL *);
 	pack_result g_proprow(std::span<const gromox::proptag_t>, PROPERTY_ROW *);
 	pack_result g_propname(PROPERTY_NAME *);
+	pack_result g_propname_an(PROPNAME_ARRAY *, size_t count);
 	pack_result g_propname_a(PROPNAME_ARRAY *);
 	pack_result g_propid_a(PROPID_ARRAY *);
 	pack_result g_tpropval_a(TPROPVAL_ARRAY *);

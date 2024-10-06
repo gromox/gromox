@@ -639,9 +639,9 @@ static GX_WUR ec_error_t omv_export_mail_head(const message_content &mct,
 	if (err != ecSuccess && err != ecNullObject)
 		return err;
 
-	const PROPERTY_NAME namequeries[] = {
+	const PROPERTY_NAME propnames[] = {
 		{MNID_ID, PSETID_Common, PidLidInfoPathFromName},
-		{MNID_STRING, PS_PUBLIC_STRINGS, 0, deconst(PidNameKeywords)},
+		{MNID_STRING, PS_PUBLIC_STRINGS, 0, PidNameKeywords},
 		{MNID_ID, PSETID_Common, PidLidClassified},
 		{MNID_ID, PSETID_Common, PidLidClassification},
 		{MNID_ID, PSETID_Common, PidLidClassificationKeep},
@@ -653,10 +653,9 @@ static GX_WUR ec_error_t omv_export_mail_head(const message_content &mct,
 		l_infopath = 0, l_keywords, l_classified, l_classification,
 		l_classkeep, l_classdesc, l_classguid, l_flagreq,
 	};
-	static_assert(l_flagreq + 1 == std::size(namequeries));
-	const PROPNAME_ARRAY propnames = {std::size(namequeries), deconst(namequeries)};
+	static_assert(l_flagreq + 1 == std::size(propnames));
 	PROPID_ARRAY propids;
-	if (!get_propids(propnames, &propids) || propids.size() != propnames.size())
+	if (!get_propids(propnames, &propids) || propids.size() != std::size(propnames))
 		return ecRpcFailed;
 
 	auto ostr = omv_export_content_class(mct, skel.pmessage_class, propids[l_infopath]);
@@ -843,16 +842,16 @@ static GX_WUR ec_error_t omv_export_mail_head(const message_content &mct,
 		if (PROP_TYPE(proptag) != PT_STRING8 &&
 		    PROP_TYPE(proptag) != PT_UNICODE)
 			continue;
-		PROPERTY_NAME *ppropname = nullptr;
-		if (!get_propname(PROP_ID(proptag), &ppropname))
+		PROPERTY_NAME propname;
+		if (!get_propname(PROP_ID(proptag), &propname))
 			return ecRpcFailed;
-		if (ppropname->guid != guid)
+		if (propname.guid != guid)
 			continue;
-		if (ppropname->kind != MNID_STRING ||
-		    strcasecmp(ppropname->pname, "Content-Type") == 0)
+		if (propname.kind != MNID_STRING ||
+		    strcasecmp(propname.name.c_str(), "Content-Type") == 0)
 			continue;
 		str = static_cast<const char *>(mct.proplist.ppropval[i].pvalue);
-		auto field = vhead.getField(ppropname->pname);
+		auto field = vhead.getField(propname.name.c_str());
 		passthrough_value pv(str);
 		auto hff = vmime::headerFieldFactory::getInstance();
 		if (hff->isValueTypeValid(*field, pv)) {

@@ -52,9 +52,9 @@ static constexpr size_t appt_max_exceptions = 1024;
 static ec_error_t namemap_add(namemap &phash, uint32_t id, PROPERTY_NAME &&el) try
 {
 	/* Avoid uninitialized read when the copy/transfer is made */
-	if (el.kind == MNID_ID)
-		el.pname = nullptr;
-	else
+	if (el.kind != MNID_ID)
+		el.name.clear();
+	if (el.kind != MNID_STRING)
 		el.lid = 0;
 	if (phash.size() >= namemap_limit)
 		return ecNPQuotaExceeded;
@@ -1882,13 +1882,9 @@ static bool oxcical_fetch_propname(MESSAGE_CONTENT *pmsg, namemap &phash,
 	PROPID_ARRAY propids1;
 	PROPNAME_ARRAY propnames;
 
-	propnames.count = 0;
-	propnames.ppropname = static_cast<PROPERTY_NAME *>(alloc(sizeof(PROPERTY_NAME) * phash.size()));
-	if (propnames.ppropname == nullptr)
-		return false;
 	for (const auto &pair : phash) {
 		propids.emplace_back(pair.first);
-		propnames.ppropname[propnames.count++] = pair.second;
+		propnames.emplace_back(pair.second);
 	}
 	if (!get_propids(propnames, &propids1) ||
 	    propids1.size() != propnames.size())
@@ -2971,7 +2967,7 @@ static ec_error_t oxcical_import_todo(const ical &pical,
 		return ecInvalidParam;
 	}
 
-	const PROPERTY_NAME namequeries[] = {
+	const PROPERTY_NAME propnames[] = {
 		{MNID_ID, PSETID_Task, PidLidTaskStatus},
 		{MNID_ID, PSETID_Task, PidLidPercentComplete},
 		{MNID_ID, PSETID_Task, PidLidTaskStartDate},
@@ -2980,10 +2976,9 @@ static ec_error_t oxcical_import_todo(const ical &pical,
 		{MNID_ID, PSETID_Task, PidLidTaskComplete},
 	};
 	enum { l_status = 0, l_pct, l_start, l_due, l_completed, l_completeflag };
-	static_assert(l_completeflag + 1 == std::size(namequeries));
-	const PROPNAME_ARRAY propnames = {std::size(namequeries), deconst(namequeries)};
+	static_assert(l_completeflag + 1 == std::size(propnames));
 	PROPID_ARRAY propids;
-	if (!get_propids(propnames, &propids) || propids.size() != propnames.size()) {
+	if (!get_propids(propnames, &propids) || propids.size() != std::size(propnames)) {
 		errstr = E_2201;
 		return ecRpcFailed;
 	}
@@ -3988,8 +3983,7 @@ static const char *oxcical_export_uidx(ical_component &com)
 static const char *oxcical_export_uid(const MESSAGE_CONTENT &msg,
     ical_component &com, EXT_BUFFER_ALLOC alloc, GET_PROPIDS get_propids) try
 {
-	const PROPERTY_NAME propname = {MNID_ID, PSETID_Meeting, PidLidGlobalObjectId};
-	const PROPNAME_ARRAY propnames = {1, deconst(&propname)};
+	const PROPNAME_ARRAY propnames = {{MNID_ID, PSETID_Meeting, PidLidGlobalObjectId}};
 	PROPID_ARRAY propids;
 
 	if (!get_propids(propnames, &propids) || propids.size() != 1)
@@ -4054,7 +4048,7 @@ static const char *oxcical_export_recid(const MESSAGE_CONTENT &msg,
 
 	auto lnum = msg.proplist.get<uint64_t>(proptag_xrt);
 	if (lnum == nullptr) {
-		const PROPERTY_NAME namequeries[] = {
+		const PROPNAME_ARRAY propnames = {
 			{MNID_ID, PSETID_Meeting, PidLidIsException},
 			{MNID_ID, PSETID_Meeting, PidLidStartRecurrenceTime},
 			{MNID_ID, PSETID_Meeting, PidLidGlobalObjectId},
@@ -4062,8 +4056,7 @@ static const char *oxcical_export_recid(const MESSAGE_CONTENT &msg,
 		enum {
 			l_is_except = 0, l_startrecurtime, l_goid,
 		};
-		static_assert(l_goid + 1 == std::size(namequeries));
-		const PROPNAME_ARRAY propnames = {std::size(namequeries), deconst(namequeries)};
+		assert(l_goid + 1 == propnames.size());
 		PROPID_ARRAY propids;
 
 		if (!get_propids(propnames, &propids) || propids.size() != propnames.size())
@@ -4125,7 +4118,7 @@ static const char *oxcical_export_task(const MESSAGE_CONTENT &msg,
     ical_component &com, const ical_component *tzcom,
     const char *tzid, GET_PROPIDS get_propids)
 {
-	const PROPERTY_NAME namequeries[] = {
+	const PROPNAME_ARRAY propnames = {
 		{MNID_ID, PSETID_Task, PidLidTaskStatus},
 		{MNID_ID, PSETID_Task, PidLidPercentComplete},
 		{MNID_ID, PSETID_Task, PidLidTaskDueDate},
@@ -4134,8 +4127,7 @@ static const char *oxcical_export_task(const MESSAGE_CONTENT &msg,
 	enum {
 		l_taskstatus = 0, l_pctcomplete, l_duedate, l_datecompl,
 	};
-	static_assert(l_datecompl + 1 == std::size(namequeries));
-	const PROPNAME_ARRAY propnames = {std::size(namequeries), deconst(namequeries)};
+	assert(l_datecompl + 1 == propnames.size());
 	PROPID_ARRAY propids;
 
 	if (!get_propids(propnames, &propids) || propids.size() != propnames.size())
@@ -4209,13 +4201,12 @@ static void importance_to_lines(mapi_importance n, ical_component *c)
 static std::string oxcical_export_valarm(const MESSAGE_CONTENT &msg,
     ical_component &pical, GET_PROPIDS get_propids)
 {
-	const PROPERTY_NAME namequeries[] = {
+	const PROPNAME_ARRAY propnames = {
 		{MNID_ID, PSETID_Common, PidLidReminderSet},
 		{MNID_ID, PSETID_Common, PidLidReminderDelta},
 	};
 	enum { l_remset = 0, l_remdelta };
-	static_assert(l_remdelta + 1 == std::size(namequeries));
-	const PROPNAME_ARRAY propnames = {std::size(namequeries), deconst(namequeries)};
+	assert(l_remdelta + 1 == propnames.size());
 	PROPID_ARRAY propids;
 
 	if (!get_propids(propnames, &propids) || propids.size() != propnames.size())
@@ -4243,7 +4234,7 @@ static std::string oxcical_export_internal(const char *method, const char *tzid,
     GET_PROPIDS get_propids, const char *parent_uid = nullptr,
     const message_content *series = nullptr) try
 {
-	const PROPERTY_NAME namequeries[] = {
+	const PROPERTY_NAME propnames[] = {
 		{MNID_ID, PSETID_Appointment, PidLidAppointmentCounterProposal},
 		{MNID_ID, PSETID_Appointment, PidLidAppointmentProposedStartWhole},
 		{MNID_ID, PSETID_Appointment, PidLidAppointmentProposedEndWhole},
@@ -4259,13 +4250,13 @@ static std::string oxcical_export_internal(const char *method, const char *tzid,
 		{MNID_ID, PSETID_Appointment, PidLidAppointmentSubType},
 		{MNID_ID, PSETID_Appointment, PidLidExceptionReplaceTime},
 		{MNID_ID, PSETID_Task, PidLidTaskStartDate},
-		{MNID_STRING, PS_PUBLIC_STRINGS, 0, deconst(PidNameKeywords)},
+		{MNID_STRING, PS_PUBLIC_STRINGS, 0, PidNameKeywords},
 		{MNID_ID, PSETID_Meeting, PidLidAttendeeCriticalChange},
 		{MNID_ID, PSETID_Meeting, PidLidOwnerCriticalChange},
 		{MNID_ID, PSETID_Appointment, PidLidBusyStatus},
 		{MNID_ID, PSETID_Appointment, PidLidAppointmentSequence},
 		{MNID_ID, PSETID_Appointment, PidLidLocation},
-		{MNID_STRING, PS_PUBLIC_STRINGS, 0, deconst(PidNameLocationUrl)},
+		{MNID_STRING, PS_PUBLIC_STRINGS, 0, PidNameLocationUrl},
 		{MNID_ID, PSETID_Appointment, PidLidIntendedBusyStatus},
 		{MNID_ID, PSETID_Appointment, PidLidAppointmentNotAllowPropose},
 		{MNID_ID, PSETID_Appointment, PidLidAppointmentStateFlags},
@@ -4278,13 +4269,12 @@ static std::string oxcical_export_internal(const char *method, const char *tzid,
 		l_apptseq, l_location, l_locationurl, l_intendedbusy, l_nopropose,
 		l_stateflags,
 	};
-	static_assert(l_stateflags + 1 == std::size(namequeries));
+	static_assert(l_stateflags + 1 == std::size(propnames));
 	std::string new_tzid;
 	PROPID_ARRAY propids;
 	APPOINTMENT_RECUR_PAT apprecurr;
 
-	const PROPNAME_ARRAY pna = {std::size(namequeries), deconst(namequeries)};
-	if (!get_propids(pna, &propids) || propids.size() != pna.size())
+	if (!get_propids(propnames, &propids) || propids.size() != std::size(propnames))
 		return E_2201;
 
 	auto pmsg = &msg;

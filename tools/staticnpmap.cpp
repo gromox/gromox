@@ -12,6 +12,7 @@
 struct namedprop_bimap {
 	public:
 	std::pair<gromox::propid_t, bool> emplace_2(gromox::propid_t, PROPERTY_XNAME &&);
+	gromox::propid_t emplace(gromox::propid_t a, const PROPERTY_XNAME &b) { return emplace_2(a, PROPERTY_XNAME(b)).first; }
 	gromox::propid_t emplace(gromox::propid_t a, PROPERTY_XNAME &&b) { return emplace_2(a, std::move(b)).first; }
 
 	gi_name_map fwd;

@@ -1877,13 +1877,13 @@ void EWSContext::getNamedTags(const std::string& dir, sShape& shape, bool create
  *
  * @return     Property name
  */
-PROPERTY_NAME *EWSContext::getPropertyName(const std::string &dir, propid_t id) const
+PROPERTY_NAME EWSContext::getPropertyName(const std::string &dir, propid_t id) const
 {
 	PROPNAME_ARRAY propnames{};
 	if (!m_plugin.exmdb.get_named_propnames(dir.c_str(), {&id, 1}, &propnames) ||
 	    propnames.size() != 1)
 		throw DispatchError(E3070);
-	return propnames.ppropname;
+	return std::move(propnames[0]);
 }
 
 /**
@@ -5600,9 +5600,9 @@ void EWSContext::send(const std::string &dir, uint64_t log_msg_id,
 	                  	*ids = getNamedPropIds(dir, names);
 	                  	return true;
 	                  };
-	cvt.get_propname = [&](propid_t id, PROPERTY_NAME **name) {
+	cvt.get_propname = [&](propid_t id, PROPERTY_NAME *name) {
 	                   	*name = getPropertyName(dir, id);
-	                   	return TRUE;
+	                   	return true;
 	                   };
 	if (log_msg_id != 0)
 		log_id = dir + ":m" + std::to_string(log_msg_id);

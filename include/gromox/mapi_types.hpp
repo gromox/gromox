@@ -130,12 +130,6 @@ enum {
 #define RULE_ERROR_TOO_MANY_RCPTS					0x0000000D
 #define RULE_ERROR_FOLDER_QUOTA						0x0000000E			
 
-struct GX_EXPORT NAMEDPROPERTY_INFO {
-	uint16_t count = 0;
-	uint16_t *ppropid = nullptr;
-	PROPERTY_NAME *ppropname = nullptr;
-};
-
 #define FLAGGED_PROPVAL_FLAG_AVAILABLE				0x0
 #define FLAGGED_PROPVAL_FLAG_UNAVAILABLE			0x1
 #define FLAGGED_PROPVAL_FLAG_ERROR					0xA
@@ -756,7 +750,7 @@ static_assert(static_cast<unsigned int>(ALLOCATED_EID_RANGE) > static_cast<unsig
 
 using GET_PROPIDS = std::function<bool(std::span<const property_name>, PROPID_ARRAY *)>;
 /* if it returns TRUE, PROPERTY_NAME must be available */
-using GET_PROPNAME = std::function<BOOL(gromox::propid_t, PROPERTY_NAME **)>;
+using GET_PROPNAME = std::function<bool(gromox::propid_t, property_name *)>;
 using GET_USER_IDS = bool (*)(const char *, unsigned int *, unsigned int *, enum display_type *);
 using GET_DOMAIN_IDS = bool (*)(const char *, unsigned int *, unsigned int *);
 using GET_USERNAME = ec_error_t (*)(unsigned int, std::string &);

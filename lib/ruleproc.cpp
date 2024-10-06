@@ -209,13 +209,13 @@ static bool cu_get_propids(std::span<const property_name> names, PROPID_ARRAY *i
 	return exmdb_client->get_named_propids(rp_storedir, false, names, ids);
 }
 
-static BOOL cu_get_propname(propid_t propid, PROPERTY_NAME **name) try
+static bool cu_get_propname(propid_t propid, property_name *name) try
 {
 	PROPNAME_ARRAY names = {};
 	if (!exmdb_client_remote::get_named_propnames(rp_storedir,
 	    {&propid, 1}, &names) || names.size() != 1)
 		return false;
-	*name = &names.ppropname[0];
+	*name = std::move(names[0]);
 	return TRUE;
 } catch (const std::bad_alloc &) {
 	return false;
@@ -273,16 +273,6 @@ rule_node &rule_node::operator=(rule_node &&o)
 	act = o.act;
 	o.act = nullptr;
 	return *this;
-}
-
-static void rx_delete_local(PROPNAME_ARRAY &x)
-{
-	if (x.ppropname == nullptr)
-		return;
-	for (unsigned int i = 0; i < x.count; ++i)
-		if (x.ppropname[i].kind == MNID_STRING)
-			exmdb_rpc_free(x.ppropname[i].pname);
-	exmdb_rpc_free(x.ppropname);
 }
 
 static void rx_npid_collect(const TPROPVAL_ARRAY &props, std::set<uint16_t> &m)
@@ -379,7 +369,6 @@ static ec_error_t rx_npid_replace(rxparam &par, MESSAGE_CONTENT &ctnt,
 	for (auto id : src_id_set)
 		src_id_vec.emplace_back(id);
 	PROPNAME_ARRAY src_name_arr{};
-	auto cl_0 = HX::make_scope_exit([&]() { rx_delete_local(src_name_arr); });
 	/* @ctnt was read before any rule ran, so it uses orig_dir's ids */
 	if (!exmdb_client->get_named_propnames(par.orig_dir.c_str(),
 	    src_id_vec, &src_name_arr)) {
@@ -485,19 +474,21 @@ using npid_map = std::vector<std::pair<propid_t, propid_t>>;
  * Extended rules carry their own named property table, see MS-OXORULE
  * v23.0 §2.2.4.2. Translate it to the numbering of the store at @dir.
  */
-static bool rx_xrule_npmap(const char *dir, const NAMEDPROPERTY_INFO &info,
+static bool rx_xrule_npmap(const char *dir, std::span<const NAMEDPROPERTY_INFO::value_type> info,
     npid_map &map)
 {
-	if (info.count == 0)
+	if (info.empty())
 		return true;
-	const PROPNAME_ARRAY names = {info.count, info.ppropname};
+	std::vector<property_name> names;
+	for (const auto &e : info)
+		names.emplace_back(e.second);
 	PROPID_ARRAY ids;
 	if (!exmdb_client->get_named_propids(dir, TRUE, names, &ids) ||
-	    ids.size() != info.count)
+	    ids.size() != info.size())
 		return false;
-	for (unsigned int i = 0; i < info.count; ++i)
+	for (size_t i = 0; i < info.size(); ++i)
 		if (ids[i] != 0)
-			map.emplace_back(info.ppropid[i], ids[i]);
+			map.emplace_back(names[i], ids[i]);
 	return true;
 }
 
