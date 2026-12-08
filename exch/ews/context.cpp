@@ -1823,7 +1823,7 @@ propid_t EWSContext::getNamedPropId(const std::string &dir,
 	PROPNAME_ARRAY propNames{1, deconst(&propName)};
 	PROPID_ARRAY namedIds{};
 	if (!m_plugin.exmdb.get_named_propids(dir.c_str(), create ? TRUE : false,
-	    &propNames, &namedIds) || namedIds.size() != 1)
+	    propNames, &namedIds) || namedIds.size() != 1)
 		throw DispatchError(E3246);
 	return namedIds[0];
 }
@@ -1840,7 +1840,8 @@ propid_t EWSContext::getNamedPropId(const std::string &dir,
 PROPID_ARRAY EWSContext::getNamedPropIds(const std::string& dir, const PROPNAME_ARRAY& propNames, bool create) const
 {
 	PROPID_ARRAY namedIds{};
-	if (!m_plugin.exmdb.get_named_propids(dir.c_str(), create ? TRUE : false, &propNames, &namedIds))
+	if (!m_plugin.exmdb.get_named_propids(dir.c_str(),
+	    create ? TRUE : false, propNames, &namedIds))
 		throw DispatchError(E3069);
 	return namedIds;
 }
@@ -6675,7 +6676,7 @@ static propid_t acceptlang_propid(EWSPlugin &plugin, const std::string &dir)
 	const PROPERTY_NAME arr[] = {{MNID_STRING, PS_INTERNET_HEADERS, 0, deconst("Accept-Language")}};
 	const PROPNAME_ARRAY pn = {std::size(arr), deconst(arr)};
 	PROPID_ARRAY ids{};
-	return plugin.exmdb.get_named_propids(dir.c_str(), false, &pn, &ids) &&
+	return plugin.exmdb.get_named_propids(dir.c_str(), false, pn, &ids) &&
 	       ids.size() > 0 ? ids[0] : 0;
 }
 

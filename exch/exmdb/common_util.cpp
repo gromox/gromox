@@ -5030,13 +5030,12 @@ bool cu_copy_message(const db_conn &db, uint64_t message_id, uint64_t folder_id,
 }
 
 bool common_util_get_named_propids(sqlite3 *psqlite, bool b_create,
-    const PROPNAME_ARRAY &names, PROPID_ARRAY *ppropids) try
+    std::span<const property_name> names, PROPID_ARRAY *ppropids) try
 {
-	auto ppropnames = &names;
 	auto &propids = *ppropids;
 	char sql_string[128];
 	
-	ppropids->resize(ppropnames->count);
+	ppropids->resize(names.size());
 	if (b_create) {
 		snprintf(sql_string, std::size(sql_string), "SELECT"
 			" count(*) FROM named_properties");
@@ -5044,8 +5043,7 @@ bool common_util_get_named_propids(sqlite3 *psqlite, bool b_create,
 		if (pstmt == nullptr || pstmt.step() != SQLITE_ROW)
 			return FALSE;
 		/* if there are too many property names in table, stop creating */
-		if (sqlite3_column_int64(pstmt, 0) + ppropnames->count >
-		    MAXIMUM_PROPNAME_NUMBER)
+		if (pstmt.col_int64(0) + names.size() > MAXIMUM_PROPNAME_NUMBER)
 			/* at some point we may want to return ecNPQuotaExceeded */
 			b_create = FALSE;
 	}
@@ -5061,22 +5059,22 @@ bool common_util_get_named_propids(sqlite3 *psqlite, bool b_create,
 		if (pstmt1 == nullptr)
 			return FALSE;
 	}
-	for (size_t i = 0; i < ppropnames->count; ++i) {
+	for (size_t i = 0; i < names.size(); ++i) {
 		char guid_string[GUIDSTR_SIZE];
-		ppropnames->ppropname[i].guid.to_str(guid_string, std::size(guid_string));
+		names[i].guid.to_str(guid_string, std::size(guid_string));
 		std::string name_string;
-		switch (ppropnames->ppropname[i].kind) {
+		switch (names[i].kind) {
 		case MNID_ID:
 			name_string = "GUID="s + guid_string + ",LID=" +
-			              std::to_string(ppropnames->ppropname[i].lid);
+			              std::to_string(names[i].lid);
 			break;
 		case MNID_STRING:
-			if (strlen(ppropnames->ppropname[i].pname) >= 1024) {
+			if (strlen(names[i].pname) >= 1024) {
 				propids[i] = 0;
 				continue;
 			}
 			name_string = "GUID="s + guid_string + ",NAME=" +
-			              ppropnames->ppropname[i].pname;
+			              names[i].pname;
 			break;
 		default:
 			propids[i] = 0;
