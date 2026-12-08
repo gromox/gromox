@@ -1820,10 +1820,9 @@ uint32_t EWSContext::getAccountId(const std::string& name, bool isDomain) const
 propid_t EWSContext::getNamedPropId(const std::string &dir,
     const PROPERTY_NAME &propName, bool create) const
 {
-	PROPNAME_ARRAY propNames{1, deconst(&propName)};
 	PROPID_ARRAY namedIds{};
 	if (!m_plugin.exmdb.get_named_propids(dir.c_str(), create ? TRUE : false,
-	    propNames, &namedIds) || namedIds.size() != 1)
+	    {&propName, 1}, &namedIds) || namedIds.size() != 1)
 		throw DispatchError(E3246);
 	return namedIds[0];
 }
@@ -6674,10 +6673,9 @@ bool EWSContext::sendMeetingResponse(const tItemId &responseRef,
 
 static propid_t acceptlang_propid(EWSPlugin &plugin, const std::string &dir)
 {
-	const PROPERTY_NAME arr[] = {{MNID_STRING, PS_INTERNET_HEADERS, 0, deconst("Accept-Language")}};
-	const PROPNAME_ARRAY pn = {std::size(arr), deconst(arr)};
+	const property_name pn = {MNID_STRING, PS_INTERNET_HEADERS, 0, deconst("Accept-Language")};
 	PROPID_ARRAY ids{};
-	return plugin.exmdb.get_named_propids(dir.c_str(), false, pn, &ids) &&
+	return plugin.exmdb.get_named_propids(dir.c_str(), false, {&pn, 1}, &ids) &&
 	       ids.size() > 0 ? ids[0] : 0;
 }
 
