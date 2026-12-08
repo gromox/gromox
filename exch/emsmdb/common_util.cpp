@@ -1362,7 +1362,7 @@ static const char* common_util_get_dir()
 	return g_dir_key;
 }
 
-static bool common_util_get_propids(const PROPNAME_ARRAY &names,
+static bool common_util_get_propids(std::span<const property_name> names,
 	PROPID_ARRAY *ppropids)
 {
 	return exmdb_client->get_named_propids(common_util_get_dir(), false,
@@ -1424,18 +1424,16 @@ static bool cu_deposit_repr_copy(logon_object &logon,
 	/* Ignore user's own aliases */
 	if (strcasecmp(mres.username.c_str(), actor) == 0 || mres.maildir == dir)
 		return false;
-	const PROPERTY_NAME xn[] = {
+	const property_name name_req[] = {
 		{MNID_STRING, PSETID_Gromox, 0,
 			deconst(grant >= repr_grant::send_as ? msgcopy_np_sentas :
 			msgcopy_np_sendonbehalf)},
 		{MNID_STRING, PSETID_Gromox, 0, deconst(msgcopy_np_exclusive)},
 	};
-	static constexpr uint16_t np_count = std::size(xn);
-	const PROPNAME_ARRAY name_req = {np_count, deconst(xn)};
 	PROPID_ARRAY name_rsp;
 	/* Avoid autocreation of the NP in the delegate if it is absent. */
 	if (!exmdb_client->get_named_propids(mres.maildir.c_str(), FALSE,
-	    name_req, &name_rsp) || name_rsp.size() != name_req.size()) {
+	    std::span{name_req}, &name_rsp) || name_rsp.size() != std::size(name_req)) {
 		mlog(LV_WARN, "W-1285: cannot resolve the copy settings of <%s>, "
 			"so no copy of %s was deposited", delegator, log_id);
 		return false;
@@ -1445,14 +1443,14 @@ static bool cu_deposit_repr_copy(logon_object &logon,
 		return false;
 	auto tag = PROP_TAG(PT_BOOLEAN, name_rsp[0]);
 	proptag_t xtag = name_rsp[1] == 0 ? 0 : PROP_TAG(PT_BOOLEAN, name_rsp[1]);
-	proptag_t tag_buff[np_count];
+	proptag_t tag_buff[std::size(name_req)];
 	size_t ntags = 0;
 	tag_buff[ntags++] = tag;
 	if (xtag != 0)
 		tag_buff[ntags++] = xtag;
 	TPROPVAL_ARRAY props{};
 	if (!exmdb_client->get_store_properties(mres.maildir.c_str(), CP_UTF8,
-	    proptag_cspan{tag_buff, ntags}, &props)) {
+	    proptag_cspan{tag_buff, std::size(name_req)}, &props)) {
 		/* c. Can't tell. */
 		mlog(LV_WARN, "W-1284: cannot read the copy settings of <%s>, so "
 			"no copy of %s was deposited", delegator, log_id);
@@ -1620,10 +1618,9 @@ static ec_error_t cu_set_mfn_props(const char *dir, const MESSAGE_CONTENT &rq,
 	std::vector<PROPERTY_NAME> names;
 	for (const auto &x : xn)
 		names.emplace_back(x.name);
-	const PROPNAME_ARRAY pna = {static_cast<uint16_t>(names.size()), names.data()};
 	PROPID_ARRAY ids;
-	if (!exmdb_client->get_named_propids(dir, true, pna, &ids) ||
-	    ids.size() != names.size() ||
+	if (!exmdb_client->get_named_propids(dir, true, names, &ids) ||
+	    ids.size() != std::size(names) ||
 	    std::find(ids.cbegin(), ids.cend(), 0) != ids.cend())
 		return ecRpcFailed;
 	auto copy = [&](proptag_t tag) {
